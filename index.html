@@ -271,8 +271,8 @@ let boosts={...START_BOOSTS}, mode=null;
 const anims=[], falling=[];
 
 /* ---------- level generation: themed toy models ---------- */
-const THEMES=['auto','huis','figuur','boot','dier','popcorn'];
-const THEME_NAMES={auto:'speelgoedauto',huis:'poppenhuis',figuur:'speelgoedpoppetje',boot:'speelgoedboot',dier:'speelgoedolifant',popcorn:'popcornmachine'};
+const THEMES=['kerst','auto','huis','figuur','boot','dier','popcorn'];
+const THEME_NAMES={kerst:'kerstscène',auto:'speelgoedauto',huis:'poppenhuis',figuur:'speelgoedpoppetje',boot:'speelgoedboot',dier:'speelgoedolifant',popcorn:'popcornmachine'};
 function levelParams(L){
   return {
     colors: Math.min(COLORS.length, 4 + Math.floor((L-1)/2)),
@@ -324,7 +324,7 @@ function makeBuilder(bonus){
     }
   }
   function common(p,o){
-    p.children=[]; p.screws=[]; p.deco=o.deco||[]; p.mat=o.mat||null;
+    p.children=[]; p.screws=[]; p.deco=o.deco||[]; p.mat=o.mat||null; p.ground=!!o.ground; p.anchor=o.anchor||null;
     if(p.parent) p.parent.children.push(p);
     parts.push(p);
     for(const f in (o.faces||{})) faceScrews(p,f,o.faces[f]);
@@ -681,16 +681,176 @@ const MODELS={
       deco:[{shape:'box',pos:[-0.1,0.6,0],size:[0.2,0.05,0.05]},{shape:'box',pos:[-0.1,-0.6,0],size:[0.2,0.05,0.05]}]});
     B.cyl({name:'zoutvaatje',color:0xf4f0e6,pos:[1.12,2.18,0.6],r:0.08,h:0.3,parent:top,cap:1});
     B.box({name:'kassa',color:0x3b3f46,pos:[-1.13,2.16,0],size:[0.2,0.26,0.5],round:0.04,parent:top,faces:{'-x':1}});
+  },
+
+  kerst(B,R,pick){
+    const red=0xd8363f, gold=0xe7c35a, snowC=0xf4f8fb, wood=0xb98252, green=0x2f8f4e, white=0xfaf7f0, dark=0x2b2f36;
+    // screw on the side of a vertical (cone-shaped) cylinder, in its local frame
+    const cone=(r,rt,h,y,ang)=>{const ry=r+(rt-r)*(y/h+0.5), dx=Math.cos(ang), dz=Math.sin(ang), n=Math.hypot(h,r-rt); return [ry*dx,y,ry*dz,h*dx/n,(r-rt)/n,h*dz/n];};
+    const FRONT=Math.PI/2;
+    const ribbonDeco=(w,h,d,rib)=>[{shape:'box',pos:[0,0,0],size:[w+0.012,h+0.012,0.08],color:rib,round:0.01},{shape:'box',pos:[0,0,0],size:[0.08,h+0.012,d+0.012],color:rib,round:0.01}];
+    const gift=(name,pos,size,col,rib,parent,faces)=>B.box({name,color:col,pos,size,round:0.04,parent,faces,deco:ribbonDeco(size[0],size[1],size[2],rib)});
+    const bow=(pos,rib,parent)=>B.box({name:'strik',color:rib,pos,size:[0.16,0.1,0.16],round:0.04,parent,faces:{'+y':1},
+      deco:[{shape:'torus',pos:[0.14,0.03,0],R:0.1,t:0.035,axis:[0,0,1]},{shape:'torus',pos:[-0.14,0.03,0],R:0.1,t:0.035,axis:[0,0,1]}]});
+    // a sitting teddy bear facing +z
+    const bear=(cx,cy,cz,parent,fur,hatCol,muzzle,legs=true)=>{
+      const body=B.sphere({name:'teddybeer',color:fur,pos:[cx,cy,cz],r:0.38,scale:[1,1.1,0.9],parent,dirs:[[0,0.1,1]],
+        deco:[{shape:'torus',pos:[0,0.32,0],R:0.2,t:0.07,color:pick([0xe5484d,0x2f7ff0,0xf5c518,green])}]});
+      const head=B.sphere({name:'berenkop',color:fur,pos:[cx,cy+0.6,cz+0.03],r:0.3,parent:body,dirs:[[0.75,0.25,0.6],[-0.75,0.25,0.6]],
+        deco:[{shape:'sphere',pos:[0.22,0.22,0],r:0.1},{shape:'sphere',pos:[-0.22,0.22,0],r:0.1},
+              {shape:'sphere',pos:[0.1,0.07,0.26],r:0.035,color:dark},{shape:'sphere',pos:[-0.1,0.07,0.26],r:0.035,color:dark},
+              {shape:'sphere',pos:[0,-0.07,0.25],r:0.11,color:muzzle},{shape:'sphere',pos:[0,-0.03,0.35],r:0.04,color:dark}]});
+      B.cyl({name:'muts',color:hatCol,pos:[cx,cy+0.98,cz+0.02],r:0.27,rt:0.03,h:0.42,parent:head,lpts:[cone(0.27,0.03,0.42,-0.06,FRONT)],
+        deco:[{shape:'torus',pos:[0,-0.2,0],R:0.26,t:0.06,color:white},{shape:'sphere',pos:[0,0.24,0],r:0.07,color:white}]});
+      for(const s of [1,-1]){
+        B.sphere({name:'berenarm',color:fur,pos:[cx+s*0.4,cy+0.02,cz+0.1],r:0.13,scale:[1,1.6,1],parent:body,dirs:[[s,0,0.35]]});
+        if(legs) B.sphere({name:'berenpoot',color:fur,pos:[cx+s*0.2,cy-0.3,cz+0.3],r:0.15,scale:[1,1,1.5],parent:body,dirs:[[0,0.25,1]]});
+      }
+      return body;
+    };
+
+    /* the snowy base */
+    const base=B.cyl({name:'sokkel',color:0x8a5a3c,pos:[0,0.2,0],r:3.4,rt:3.3,h:0.4,back:3,ground:true,
+      lpts:[30,150,270].map(a=>{const t=a*Math.PI/180;return [3.35*Math.cos(t),0,3.35*Math.sin(t),Math.cos(t),0,Math.sin(t)];})});
+    const snow=B.cyl({name:'sneeuwlaag',color:snowC,pos:[0,0.47,0],r:3.28,rt:3.2,h:0.14,parent:base,ground:true,
+      lpts:[[0.0,0.07,2.6,0,1,0],[2.65,0.07,0.35,0,1,0],[-2.7,0.07,0.9,0,1,0],[-0.9,0.07,-2.5,0,1,0],[1.3,0.07,-2.4,0,1,0]],
+      deco:[[1.2,2.3,0.26],[-2.4,1.75,0.22],[2.75,-0.5,0.2],[-0.2,-2.6,0.3]].map(([x,z,r])=>({shape:'sphere',pos:[x,0.05,z],r,color:snowC}))});
+
+    /* sleigh */
+    const SZ=-0.7;
+    const runners=[1,-1].map(s=>B.box({name:'glijijzer',color:gold,pos:[0.1,0.82,SZ+s*0.66],size:[2.7,0.14,0.1],round:0.05,mat:'chrome',parent:snow,anchor:[0.1,SZ],
+      lpts:[[0.75,0,s*0.05,0,0,s],[-0.75,0,s*0.05,0,0,s]],
+      deco:[{shape:'torus',pos:[1.35,0.2,0],R:0.2,t:0.05,axis:[0,0,1]},{shape:'cyl',pos:[0.8,-0.15,0],r:0.05,h:0.2},{shape:'cyl',pos:[-0.8,-0.15,0],r:0.05,h:0.2}]}));
+    const floor=B.box({name:'sleebodem',color:red,pos:[0.1,0.95,SZ],size:[2.3,0.14,1.24],round:0.04,parent:snow,faces:{'+y':3}});
+    const sides=[1,-1].map(s=>B.box({name:'sleezijkant',color:red,pos:[0.1,1.33,SZ+s*0.62],size:[2.3,0.62,0.12],round:0.05,parent:floor,faces:{[s>0?'+z':'-z']:2},
+      deco:[{shape:'box',pos:[0,0.33,0],size:[2.34,0.07,0.17],color:gold,round:0.03,mat:'chrome'}]}));
+    const back=B.box({name:'sleerug',color:red,pos:[-1.06,1.52,SZ],size:[0.16,1.2,1.36],round:0.06,parent:floor,faces:{'-x':2,'+y':1},
+      deco:[{shape:'box',pos:[0,0.62,0],size:[0.22,0.08,1.42],color:gold,round:0.03,mat:'chrome'}]});
+    B.box({name:'sleevoorkant',color:red,pos:[1.24,1.2,SZ],size:[0.14,0.55,1.36],round:0.05,parent:floor,faces:{'+x':2},
+      deco:[{shape:'box',pos:[0,0.3,0],size:[0.2,0.07,1.4],color:gold,round:0.03,mat:'chrome'}]});
+    const sack=B.sphere({name:'cadeauzak',color:0x9b6b43,pos:[-0.55,1.5,SZ],r:0.48,scale:[1,1.1,1],parent:floor,dirs:[[0,1,0.15],[0.75,0.6,0]]});
+    gift('cadeautje',[-0.62,2.05,SZ+0.12],[0.32,0.3,0.32],0x8b5cf6,gold,sack,{'+y':1});
+    gift('cadeautje',[-0.38,2.0,SZ-0.2],[0.3,0.28,0.3],0xec4899,0xfff4c2,sack,{'+y':1});
+    const g1=gift('cadeau',[0.35,1.32,SZ-0.28],[0.5,0.6,0.5],green,red,floor,{'+y':1});
+    bow([0.35,1.67,SZ-0.28],red,g1);
+    bear(0.75,1.57,SZ+0.05,floor,0xc89b6d,red,0xf1d9bb);
+    B.box({name:'peperkoekman',color:0xb5713a,pos:[-0.05,1.42,SZ+0.32],size:[0.34,0.5,0.08],round:0.04,parent:floor,faces:{'+z':1},
+      deco:[{shape:'cyl',pos:[0,0.37,0],r:0.16,h:0.08,axis:[0,0,1]},{shape:'box',pos:[0.24,0.08,0],size:[0.18,0.1,0.08],round:0.04},{shape:'box',pos:[-0.24,0.08,0],size:[0.18,0.1,0.08],round:0.04},
+            {shape:'sphere',pos:[0,0.1,0.045],r:0.03,color:white},{shape:'sphere',pos:[0,-0.05,0.045],r:0.03,color:white}]});
+    // bell and wreath on the front side of the sleigh
+    const bell=B.cyl({name:'bel',color:gold,pos:[0.95,1.38,0.25],r:0.2,rt:0.08,h:0.34,mat:'chrome',parent:sides[0],lpts:[cone(0.2,0.08,0.34,-0.05,FRONT)],
+      deco:[{shape:'sphere',pos:[0,-0.2,0],r:0.05}]});
+    bow([0.95,1.62,0.25],red,bell);
+    const wreath=B.torus({name:'kerstkrans',color:green,pos:[-0.45,1.33,0.06],R:0.27,t:0.1,axis:[0,0,1],parent:sides[0],lpts:[[0.27,0.1,0,0,1,0],[-0.27,0.1,0,0,1,0]],
+      deco:[0,1,2,3,4,5].map(i=>{const a=i*Math.PI/3+0.4;return {shape:'sphere',pos:[Math.cos(a)*0.27,0.09,Math.sin(a)*0.27],r:0.045,color:i%2?red:gold};})});
+    B.box({name:'kransstrik',color:red,pos:[-0.45,1.06,0.2],size:[0.14,0.12,0.08],round:0.03,parent:wreath,faces:{'+z':1},
+      deco:[{shape:'torus',pos:[0.13,0,0],R:0.09,t:0.035,axis:[0,0,1]},{shape:'torus',pos:[-0.13,0,0],R:0.09,t:0.035,axis:[0,0,1]}]});
+    const stock=B.box({name:'kerstsok',color:red,pos:[-1.19,1.5,SZ+0.42],size:[0.08,0.44,0.24],round:0.03,parent:back,faces:{'-x':1},
+      deco:[{shape:'box',pos:[0,-0.24,0.1],size:[0.08,0.16,0.4],color:red,round:0.06},{shape:'box',pos:[0,0.24,0],size:[0.1,0.12,0.26],color:white,round:0.04}]});
+
+    /* reindeer */
+    const deer=B.sphere({name:'rendier',color:0xb07a4a,pos:[2.25,1.3,-1.65],r:0.5,scale:[1.3,0.8,0.75],parent:snow,dirs:[[0,0.4,1],[-0.6,0.5,0.6]]});
+    for(const [x,z] of [[0.38,0.2],[0.38,-0.2],[-0.38,0.2],[-0.38,-0.2]])
+      B.cyl({name:'rendierpoot',color:0x8a5a35,pos:[2.25+x,0.88,-1.65+z],r:0.08,h:0.62,parent:deer,lpts:[[0,-0.05,Math.sign(z)*0.08,0,0,Math.sign(z)]],
+        deco:[{shape:'cyl',pos:[0,-0.28,0],r:0.09,h:0.08,color:dark}]});
+    const dhead=B.sphere({name:'rendierkop',color:0xb07a4a,pos:[2.85,1.9,-1.65],r:0.28,scale:[1.15,1,0.95],parent:deer,dirs:[[0,0.35,1],[0,0.35,-1]],
+      deco:[{shape:'cyl',pos:[-0.28,-0.32,0],r:0.13,h:0.5,axis:[0.6,1,0]},{shape:'sphere',pos:[0.08,0.08,0.24],r:0.04,color:dark},{shape:'sphere',pos:[0.08,0.08,-0.24],r:0.04,color:dark},
+            {shape:'sphere',pos:[0.27,-0.08,0],r:0.13,color:0xd6a77a}]});
+    B.sphere({name:'rode neus',color:0xe5484d,pos:[3.19,1.82,-1.65],r:0.08,parent:dhead,dirs:[[1,0,0]]});
+    for(const s of [1,-1]) B.cyl({name:'gewei',color:0x6b4a2a,pos:[2.78,2.32,-1.65+s*0.16],r:0.045,h:0.55,axis:[-0.2,1,s*0.35],parent:dhead,lpts:[[0,0.18,s*0.045,0,0,s]],
+      deco:[{shape:'cyl',pos:[0.08,0.12,0],r:0.035,h:0.25,axis:[1,1,0]},{shape:'cyl',pos:[-0.07,0.0,0],r:0.035,h:0.22,axis:[-1,1,0]}]});
+
+    /* christmas tree */
+    const TX=-2.05, TZ=-1.55;
+    const baubles=(n,rad,yl,h,r0)=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n+r0, y=yl, rr=rad;return {shape:'sphere',pos:[Math.cos(a)*rr,y,Math.sin(a)*rr],r:0.075,color:[0xe5484d,gold,0x8b5cf6,0x2f7ff0,0xec4899][i%5],mat:'chrome'};});
+    const c1=B.cyl({name:'boomlaag',color:green,pos:[TX,1.3,TZ],r:0.68,rt:0.05,h:0.9,parent:snow,lpts:[cone(0.68,0.05,0.9,-0.22,FRONT),cone(0.68,0.05,0.9,-0.22,FRONT+2.1),cone(0.68,0.05,0.9,-0.22,FRONT-2.1)],
+      deco:[...baubles(6,0.53,-0.3,0.9,0.3),{shape:'cyl',pos:[0,-0.6,0],r:0.14,h:0.4,color:0x7a4b2a}]});
+    const c2=B.cyl({name:'boomlaag',color:0x37a05a,pos:[TX,1.82,TZ],r:0.52,rt:0.04,h:0.75,parent:c1,lpts:[cone(0.52,0.04,0.75,-0.18,FRONT+0.5),cone(0.52,0.04,0.75,-0.18,FRONT-1.6)],
+      deco:baubles(5,0.4,-0.24,0.75,0.9)});
+    const c3=B.cyl({name:'boomtop',color:green,pos:[TX,2.28,TZ],r:0.38,rt:0.02,h:0.62,parent:c2,lpts:[cone(0.38,0.02,0.62,-0.14,FRONT-0.4)],
+      deco:baubles(4,0.28,-0.18,0.62,0.2)});
+    B.cyl({name:'piek',color:0xf5c518,pos:[TX,2.88,TZ],r:0.17,h:0.08,axis:[0,0,1],mat:'chrome',parent:c3,cap:1,
+      deco:[{shape:'cyl',pos:[0,0,0.16],r:0.03,h:0.3,axis:[0,0,1]},...[0,1,2,3,4].map(i=>{const a=i*2*Math.PI/5+Math.PI/2;return {shape:'cyl',pos:[Math.cos(a)*0.2,0,Math.sin(a)*0.2],r:0.07,rt:0.001,h:0.16,axis:[Math.cos(a),0,Math.sin(a)]};})]});
+    const g2=gift('cadeau',[-1.6,0.84,0.25],[0.55,0.62,0.55],0x2f7ff0,0xfff4c2,snow,{'+z':1,'+x':1,'+y':1});
+    bow([-1.6,1.2,0.25],0xfff4c2,g2);
+
+    /* snowman */
+    const SX=0.35, SZZ=1.35;
+    const sm1=B.sphere({name:'sneeuwbal',color:white,pos:[SX,0.95,SZZ],r:0.55,parent:snow,dirs:[[0.85,0.1,0.5],[-0.85,0.1,0.5],[0,0.1,1]],
+      deco:[0,1].map(i=>({shape:'sphere',pos:[0,0.15-i*0.25,0.54],r:0.05,color:dark}))});
+    const sm2=B.sphere({name:'sneeuwbuik',color:white,pos:[SX,1.62,SZZ],r:0.42,parent:sm1,dirs:[[0,0.05,1],[0.9,0.15,0.4]],
+      deco:[...[0,1].map(i=>({shape:'sphere',pos:[0,0.12-i*0.2,0.41],r:0.045,color:dark})),{shape:'torus',pos:[0,0.36,0],R:0.27,t:0.09,color:red}]});
+    const sm3=B.sphere({name:'sneeuwkop',color:white,pos:[SX,2.22,SZZ],r:0.32,parent:sm2,dirs:[[0.8,0.1,0.55],[-0.8,0.1,0.55]],
+      deco:[{shape:'cyl',pos:[0,0,0.42],r:0.06,rt:0.001,h:0.3,axis:[0,0,1],color:0xf97316},{shape:'sphere',pos:[0.11,0.1,0.28],r:0.035,color:dark},{shape:'sphere',pos:[-0.11,0.1,0.28],r:0.035,color:dark}]});
+    const brim=B.cyl({name:'hoedrand',color:dark,pos:[SX,2.5,SZZ],r:0.4,h:0.05,parent:sm3,lpts:[[0.31,0.025,0.1,0,1,0],[-0.31,0.025,-0.1,0,1,0]]});
+    B.cyl({name:'hoge hoed',color:dark,pos:[SX,2.76,SZZ],r:0.24,h:0.48,parent:brim,cap:1,deco:[{shape:'cyl',pos:[0,-0.17,0],r:0.245,h:0.09,color:red}]});
+    B.box({name:'sjaalpunt',color:red,pos:[SX+0.18,1.68,SZZ+0.44],size:[0.18,0.52,0.06],round:0.03,rot:[0,0,-10],parent:sm2,faces:{'+z':1},
+      deco:[{shape:'box',pos:[0,-0.16,0.001],size:[0.17,0.06,0.065],color:white}]});
+    for(const s of [1,-1]){
+      const arm=B.cyl({name:'takarm',color:0x6b4a2a,pos:[SX+s*0.62,1.82,SZZ],r:0.04,h:0.6,axis:[s,0.7,0],parent:sm2,lpts:[[0,0.1,0.04,0,0,1]],
+        deco:[{shape:'cyl',pos:[0,0.12,0],r:0.025,h:0.2,axis:[s,1.6,0]}]});
+      B.sphere({name:'want',color:red,pos:[SX+s*0.88,2.0,SZZ],r:0.12,scale:[1,1.2,0.8],parent:arm,dirs:[[s,0.3,0.5]]});
+    }
+
+    /* crate with a bear */
+    const crate=B.box({name:'houten kist',color:wood,pos:[-1.65,0.9,1.2],size:[1.0,0.72,0.9],round:0.05,parent:snow,faces:{'+z':2,'-x':2},
+      deco:[-0.18,0.18].map(y=>({shape:'box',pos:[0,y,0.452],size:[0.96,0.04,0.01],color:0x8f6238}))});
+    B.cyl({name:'slinger',color:CHROME,pos:[-2.21,0.95,1.2],r:0.09,h:0.12,axis:[-1,0,0],mat:'chrome',parent:crate,cap:1,
+      deco:[{shape:'box',pos:[0.0,0.1,0.18],size:[0.05,0.06,0.36]},{shape:'cyl',pos:[0,0.14,0.36],r:0.04,h:0.16,color:red}]});
+    gift('cadeautje',[-1.27,1.42,1.45],[0.34,0.32,0.34],red,gold,crate,{'+y':1});
+    bear(-1.77,1.6,1.13,crate,0x8a5a3c,green,0xd9b38c,false);
+
+    /* fox with a present */
+    const fox=B.sphere({name:'vos',color:0xf07c2f,pos:[2.15,1.0,1.0],r:0.36,scale:[0.9,1.2,0.8],parent:snow,dirs:[[0,0,1],[0.9,0.1,0.2]],
+      deco:[{shape:'torus',pos:[0,0.33,0.02],R:0.2,t:0.06,color:0xf4f0e6},{shape:'sphere',pos:[0,-0.05,0.25],r:0.22,color:white},{shape:'cyl',pos:[0.15,-0.42,0.1],r:0.09,h:0.25,color:dark},{shape:'cyl',pos:[-0.15,-0.42,0.1],r:0.09,h:0.25,color:dark}]});
+    const fhead=B.sphere({name:'vossenkop',color:0xf07c2f,pos:[2.15,1.62,1.05],r:0.29,parent:fox,dirs:[[0.8,0.3,0.45],[-0.8,0.3,0.45]],
+      deco:[{shape:'cyl',pos:[0,-0.05,0.32],r:0.13,rt:0.04,h:0.25,axis:[0,0,1],color:white},{shape:'sphere',pos:[0,-0.05,0.45],r:0.045,color:dark},
+            {shape:'cyl',pos:[0.17,0.27,0],r:0.1,rt:0.01,h:0.22,color:0xf07c2f},{shape:'cyl',pos:[-0.17,0.27,0],r:0.1,rt:0.01,h:0.22,color:0xf07c2f},
+            {shape:'sphere',pos:[0.11,0.08,0.26],r:0.035,color:dark},{shape:'sphere',pos:[-0.11,0.08,0.26],r:0.035,color:dark}]});
+    B.cyl({name:'vossenstaart',color:0xf07c2f,pos:[2.58,1.0,0.65],r:0.18,rt:0.04,h:0.75,axis:[1,0.5,-0.6],parent:fox,lpts:[[0.12,0,0.1,0.75,0,0.65]],
+      deco:[{shape:'sphere',pos:[0,0.38,0],r:0.08,color:white}]});
+    const fg=gift('cadeau',[1.92,2.1,1.17],[0.36,0.32,0.36],0x14b8a6,red,fhead,{'+z':1});
+    bow([1.92,2.31,1.17],red,fg);
+
+    /* small things on the snow */
+    B.sphere({name:'appel',color:0xd92b3a,pos:[1.2,0.76,2.25],r:0.22,parent:snow,dirs:[[0.3,0.75,0.6]],
+      deco:[{shape:'cyl',pos:[0,0.22,0],r:0.02,h:0.1,color:0x6b4a2a},{shape:'sphere',pos:[0.07,0.24,0],r:0.06,color:green}]});
+    B.cyl({name:'zuurstok',color:white,pos:[-0.8,0.98,2.15],r:0.06,h:0.82,parent:snow,lpts:[[0,-0.12,0.06,0,0,1]],
+      deco:[...[-0.3,-0.1,0.1,0.3].map(y=>({shape:'torus',pos:[0,y,0],R:0.06,t:0.018,color:red})),{shape:'torus',pos:[0.12,0.42,0],R:0.12,t:0.06,axis:[0,0,1],color:white}]});
+    const g3=gift('cadeau',[2.5,0.85,-0.05],[0.5,0.62,0.5],0xf5c518,0x2f7ff0,snow,{'+x':1,'+z':1,'+y':1});
+    bow([2.5,1.21,-0.05],0x2f7ff0,g3);
+    const g4=gift('cadeau',[-2.4,0.85,0.1],[0.6,0.62,0.6],red,gold,snow,{'+z':1,'-x':1});
+    gift('cadeautje',[-2.4,1.36,0.1],[0.38,0.38,0.38],green,red,g4,{'+y':1});
   }
 
 };
 
+// scenes on a ground plate: grow every figure around its own spot, so the scene looks fuller
+const FIGURE_SCALE={kerst:1.15};
+function growFigures(defs,sdefs,k){
+  const top=defs.filter(p=>p.ground&&p.kind==='cyl').reduce((m,p)=>Math.max(m,p.center.y+p.h/2),0);
+  const rootOf=p=>{ let q=p; while(q.parent&&!q.parent.ground) q=q.parent; return q; };
+  const scaleDeco=d=>{ const o={...d}; for(const key of ['r','rt','h','R','t','w','x','y','d','round']) if(typeof o[key]==='number') o[key]*=k;
+    if(o.pos) o.pos=o.pos.map(v=>v*k); if(o.size) o.size=o.size.map(v=>v*k); return o; };
+  const anchorOf=new Map();
+  for(const p of defs){ if(p.ground) continue; const g=rootOf(p); if(!anchorOf.has(g)){ const a=g.anchor||[g.center.x,g.center.z]; anchorOf.set(g,new V3(a[0],top,a[1])); } }
+  for(const p of defs){
+    if(p.ground) continue;
+    const A=anchorOf.get(rootOf(p));
+    p.center.sub(A).multiplyScalar(k).add(A);
+    if(p.size) p.size.multiplyScalar(k);
+    for(const key of ['round','r','rt','h','R','t']) if(typeof p[key]==='number') p[key]*=k;
+    p.deco=p.deco.map(scaleDeco);
+    for(const s of p.screws) s.pos.sub(A).multiplyScalar(k).add(A);
+  }
+}
 function generate(L){
   const R=rng(L*7919+101), P=levelParams(L);
   const pick=a=>a[Math.floor(R()*a.length)];
   const B=makeBuilder(P.bonus);
   MODELS[P.theme](B,R,pick);
   const defs=B.parts, sdefs=B.screws;
+  if(FIGURE_SCALE[P.theme]) growFigures(defs,sdefs,FIGURE_SCALE[P.theme]);
 
   const bb=new THREE.Box3();
   for(const p of defs){
@@ -700,16 +860,18 @@ function generate(L){
   const c=bb.getCenter(new V3());
   for(const p of defs) p.center.sub(c);
   for(const s of sdefs) s.pos.sub(c);
-
+  return {parts:defs,screws:sdefs,P,R};
+}
+function colourScrews(lv){
+  const sdefs=lv.screws, R=lv.R;
   while(sdefs.length%3){
     const cand=sdefs.filter(s=>s.part.screws.length>1);
     const s=cand.length?cand[Math.floor(R()*cand.length)]:sdefs[sdefs.length-1];
     sdefs.splice(sdefs.indexOf(s),1); s.part.screws.splice(s.part.screws.indexOf(s),1);
   }
   const triples=sdefs.length/3, list=[];
-  for(let i=0;i<triples;i++){const k=i%P.colors;list.push(k,k,k);}
+  for(let i=0;i<triples;i++){const k=i%lv.P.colors;list.push(k,k,k);}
   shuffle(list,R).forEach((k,i)=>sdefs[i].color=k);
-  return {parts:defs,screws:sdefs,P};
 }
 
 /* ---------- build meshes ---------- */
@@ -778,16 +940,27 @@ function clearRoot(){
 }
 
 /* ---------- camera ---------- */
+// zoom so the model itself (sampled from its vertices) fills the free part of the stage
 function fitCamera(keepDir){
   const w=stage.clientWidth||1, h=stage.clientHeight||1;
-  camera.aspect=w/h; camera.updateProjectionMatrix();
-  const vf=THREE.MathUtils.degToRad(camera.fov), hf=2*Math.atan(Math.tan(vf/2)*camera.aspect);
-  const dist=fitRadius/Math.sin(Math.min(vf,hf)/2)*1.02;
-  const dir = keepDir ? camera.position.clone().normalize() : new V3(1.05,0.85,1.5).normalize();
-  if(dir.lengthSq()<0.5) dir.set(1,0.8,1.4).normalize();
-  camera.position.copy(dir.multiplyScalar(dist));
-  controls.target.set(0,0,0);
-  controls.minDistance=dist*0.45; controls.maxDistance=dist*1.7;
+  camera.aspect=w/h; camera.setViewOffset(w,h,0,Math.round(h*0.05),w,h); camera.updateProjectionMatrix();
+  const dir = keepDir ? camera.position.clone().sub(controls.target).normalize() : new V3(0.95,0.6,1.6).normalize();
+  if(!(dir.lengthSq()>0.5)) dir.set(0.95,0.6,1.6).normalize();
+  root.updateMatrixWorld(true);
+  const meshes=root.children.filter(o=>o.isMesh&&o.userData.part&&o.userData.part.attached!==false);
+  let total=0; for(const m of meshes) total+=m.geometry.attributes.position.count;
+  const stride=Math.max(1,Math.ceil(total/3000)), pts=[], v=new V3();
+  // a ground plate (like a snowy base) may run off the sides, so the figures on it can be bigger
+  for(const m of meshes){ const pa=m.geometry.attributes.position, g=m.userData.part.ground; for(let i=0;i<pa.count;i+=stride){ const p=v.fromBufferAttribute(pa,i).applyMatrix4(m.matrixWorld).clone(); p.ground=g; pts.push(p); } }
+  if(!pts.length) pts.push(new V3(-1,-1,-1),new V3(1,1,1));
+  const figs=pts.filter(p=>!p.ground), c=new THREE.Box3().setFromPoints(figs.length?figs:pts).getCenter(new V3());
+  const q=new V3();
+  const fits=d=>{ camera.position.copy(c).addScaledVector(dir,d); camera.lookAt(c); camera.updateMatrixWorld();
+    for(const p of pts){ q.copy(p).project(camera); if(q.z>1||Math.abs(q.x)>(p.ground?1.12:0.9)||q.y>0.88||q.y<(p.ground?-0.82:-0.7)) return false; } return true; };
+  let lo=0.3, hi=80; for(let i=0;i<26;i++){ const m=(lo+hi)/2; if(fits(m)) hi=m; else lo=m; }
+  camera.position.copy(c).addScaledVector(dir,hi);
+  controls.target.copy(c);
+  controls.minDistance=hi*0.35; controls.maxDistance=hi*1.8;
   controls.update();
 }
 function resize(){
@@ -803,21 +976,169 @@ new ResizeObserver(resize).observe(stage);
 const rc=new THREE.Raycaster();
 // A screw is blocked when any other attached part lies over or against its head:
 // rays come in along the screw axis over the whole head footprint (centre + ring).
+// footprint: centre + two rings that reach past the head's rim (head radius 0.22)
 const FOOT=[[0,0]];
-for(let k=0;k<8;k++){const a=k*Math.PI/4; FOOT.push([Math.cos(a)*0.18,Math.sin(a)*0.18]);}
+for(let k=0;k<6;k++){const a=k*Math.PI/3; FOOT.push([Math.cos(a)*0.12,Math.sin(a)*0.12]);}
+for(let k=0;k<12;k++){const a=k*Math.PI/6+0.13; FOOT.push([Math.cos(a)*0.25,Math.sin(a)*0.25]);}
+// sideways: anything touching the head's side counts as resting against it
+const SIDE=[]; for(let k=0;k<12;k++){const a=k*Math.PI/6; SIDE.push([Math.cos(a),Math.sin(a)]);}
+const sideRc=new THREE.Raycaster();
 let blockMeshes=null;
 function invalidateBlockers(){blockMeshes=null;}
-function isBlocked(s){
-  if(!blockMeshes){blockMeshes=[]; for(const p of parts) if(p.attached) blockMeshes.push(p.mesh);}
-  const meshes=blockMeshes.filter(m=>m!==s.part.mesh);
-  const n=s.normal, ref=Math.abs(n.y)<0.9?new V3(0,1,0):new V3(1,0,0);
+function partOf(o){while(o&&!o.userData.part)o=o.parent;return o&&o.userData.part;}
+// the parts that lie over the head of a screw at pos/n, or touch its side
+const _d=new V3(), REACH=2.0;   // how far in front of a screw something still counts as in the way
+function blockersOf(pos,n,all,first){
+  // only parts whose bounding sphere comes near the screw or the line in front of it
+  const meshes=[];
+  for(const m of all){
+    const p=m.userData.part, sp=p._sph||(p._sph=new THREE.Box3().setFromObject(m).getBoundingSphere(new THREE.Sphere()));
+    _d.copy(sp.center).sub(pos); const along=_d.dot(n), d2=_d.lengthSq(), rad=sp.radius+0.3;
+    if(d2<rad*rad||(along>-rad&&along<REACH+rad&&d2-along*along<rad*rad)) meshes.push(m);
+  }
+  const out=new Set(), ref=Math.abs(n.y)<0.9?new V3(0,1,0):new V3(1,0,0);
+  if(!meshes.length) return out;
   const t1=ref.clone().cross(n).normalize(), t2=n.clone().cross(t1), dir=n.clone().negate();
   for(const [a,b] of FOOT){
-    const o=s.pos.clone().addScaledVector(t1,a).addScaledVector(t2,b).addScaledVector(n,30);
-    rc.set(o,dir); rc.near=0; rc.far=30-0.03;
-    if(rc.intersectObjects(meshes,true).length) return true;
+    rc.set(pos.clone().addScaledVector(t1,a).addScaledVector(t2,b).addScaledVector(n,REACH),dir); rc.near=0; rc.far=REACH-0.03;
+    for(const h of rc.intersectObjects(meshes,true)){ out.add(partOf(h.object)); if(first) return out; }
   }
-  return false;
+  for(const hh of [0.04,0.1]){
+    const c=pos.clone().addScaledVector(n,hh);
+    for(const [a,b] of SIDE){
+      sideRc.set(c,t1.clone().multiplyScalar(a).addScaledVector(t2,b)); sideRc.near=0; sideRc.far=0.25;
+      for(const h of sideRc.intersectObjects(meshes,true)){ out.add(partOf(h.object)); if(first) return out; }
+    }
+  }
+  return out;
+}
+function isBlocked(s){
+  if(!blockMeshes){blockMeshes=[]; for(const p of parts) if(p.attached) blockMeshes.push(p.mesh);}
+  return blockersOf(s.pos,s.normal,blockMeshes.filter(m=>m!==s.part.mesh),true).size>0;
+}
+
+/* ---------- level check: take the model apart virtually before play, so every screw can come out ---------- */
+const DIRS26=[]; for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++) for(let z=-1;z<=1;z++) if(x||y||z) DIRS26.push(new V3(x,y,z).normalize());
+function ancestorsOf(p){const out=new Set(); for(let q=p.parent;q;q=q.parent) out.add(q); return out;}
+function descendantsOf(p){const out=new Set(), st=[...p.children]; while(st.length){const q=st.pop(); out.add(q); st.push(...q.children);} return out;}
+// possible screw spots on a part's surface
+function candidatesFor(p){
+  const out=[], add=(lp,ln)=>out.push({pos:lp.clone().applyQuaternion(p.quat).add(p.center),normal:ln.clone().applyQuaternion(p.quat).normalize()});
+  if(p.kind==='box'){
+    const half=[p.size.x/2,p.size.y/2,p.size.z/2];
+    for(let a=0;a<3;a++) for(const sg of [1,-1]){
+      const u=(a+1)%3, v=(a+2)%3, hu=half[u], hv=half[v];
+      if(Math.min(hu,hv)<0.04) continue;
+      const iu=Math.min(0.28,hu*0.5), iv=Math.min(0.28,hv*0.5);
+      const nu=Math.max(1,Math.floor(2*hu/0.45)), nv=Math.max(1,Math.floor(2*hv/0.45));
+      const lin=(n,h,i)=>n===1?[0]:Array.from({length:n},(_,k)=>-(h-i)+k*2*(h-i)/(n-1));
+      for(const cu of lin(nu,hu,iu)) for(const cv of lin(nv,hv,iv)){
+        const lp=new V3(), ln=new V3(); lp.setComponent(a,sg*half[a]); lp.setComponent(u,cu); lp.setComponent(v,cv); ln.setComponent(a,sg); add(lp,ln);
+      }
+    }
+  }else if(p.kind==='cyl'){
+    const h=p.h, r=p.r, rt=p.rt, nn=Math.hypot(h,r-rt);
+    for(const sg of [1,-1]){
+      const rad=sg>0?rt:r; if(rad<0.1) continue;
+      add(new V3(0,sg*h/2,0),new V3(0,sg,0));
+      if(rad>0.35) for(let k=0;k<4;k++){const a=k*Math.PI/2+0.4; add(new V3(Math.cos(a)*rad*0.6,sg*h/2,Math.sin(a)*rad*0.6),new V3(0,sg,0));}
+    }
+    if(h>0.12) for(const yf of [-0.25,0,0.25]) for(let k=0;k<8;k++){
+      const a=k*Math.PI/4, y=yf*h, ry=r+(rt-r)*(y/h+0.5); if(ry<0.03) continue;
+      add(new V3(Math.cos(a)*ry,y,Math.sin(a)*ry),new V3(h*Math.cos(a)/nn,(r-rt)/nn,h*Math.sin(a)/nn));
+    }
+  }else if(p.kind==='sphere'){
+    const sc=p.scale||[1,1,1], ax=[p.r*sc[0],p.r*sc[1],p.r*sc[2]];
+    for(const d of DIRS26){
+      if(p.half&&d.y<0.2) continue; if(p.side&&d.z*p.side<0.2) continue;
+      const t=1/Math.sqrt((d.x/ax[0])**2+(d.y/ax[1])**2+(d.z/ax[2])**2), lp=d.clone().multiplyScalar(t);
+      add(lp,new V3(lp.x/ax[0]**2,lp.y/ax[1]**2,lp.z/ax[2]**2).normalize());
+    }
+  }else if(p.kind==='torus'){
+    for(let k=0;k<8;k++){const a=k*Math.PI/4, c=Math.cos(a), s=Math.sin(a);
+      add(new V3(c*(p.R+p.t),0,s*(p.R+p.t)),new V3(c,0,s)); add(new V3(c*p.R,p.t,s*p.R),new V3(0,1,0)); add(new V3(c*p.R,-p.t,s*p.R),new V3(0,-1,0));}
+  }
+  return out;
+}
+// take the model apart wave by wave; returns the screws that never come free
+function simulateSolve(ps,ss){
+  for(const p of ps) p._a=true; for(const s of ss) s._r=false;
+  const left=new Map(ps.map(p=>[p,0])); for(const s of ss) left.set(s.part,left.get(s.part)+1);
+  const detach=p=>{ if(p._a&&left.get(p)===0&&p.children.every(c=>!c._a)){ p._a=false; if(p.parent) detach(p.parent); } };
+  for(;;){
+    const meshes=ps.filter(p=>p._a).map(p=>p.mesh);
+    const free=ss.filter(s=>!s._r&&blockersOf(s.pos,s.normal,meshes.filter(m=>m!==s.part.mesh),true).size===0);
+    if(!free.length) break;
+    for(const s of free){ s._r=true; left.set(s.part,left.get(s.part)-1); detach(s.part); }
+  }
+  return ss.filter(s=>!s._r);
+}
+// who waits for whom when everything is still attached: a part waits for its children and for whatever covers its screws
+function waitGraph(ps,ss){
+  const all=ps.map(p=>p.mesh), w=new Map(ps.map(p=>[p,new Set(p.children)]));
+  for(const s of ss) for(const q of blockersOf(s.pos,s.normal,all.filter(m=>m!==s.part.mesh),false)) w.get(s.part).add(q);
+  return w;
+}
+function reaches(w,from,to){ const seen=new Set([from]), st=[from]; while(st.length){ const x=st.pop(); if(x===to) return true; for(const y of w.get(x)||[]) if(!seen.has(y)){ seen.add(y); st.push(y); } } return false; }
+function placeScrew(p,ps,R,w){
+  const all=ps.map(q=>q.mesh).filter(m=>m!==p.mesh), anc=ancestorsOf(p), desc=descendantsOf(p);
+  let best=null, bs=1e9;
+  for(const c of candidatesFor(p)){
+    if(p.screws.some(o=>o.pos.distanceTo(c.pos)<0.4)) continue;
+    const by=blockersOf(c.pos,c.normal,all,false);
+    if([...by].some(q=>anc.has(q))) continue;
+    let other=0, circle=0; for(const q of by) if(!desc.has(q)){ other++; if(w&&reaches(w,q,p)) circle++; }
+    const sc=circle*100+other*10+(c.normal.y<-0.5?6:0)+R()*3;
+    if(sc<bs){ bs=sc; best=c; }
+  }
+  if(!best) return null;
+  const s={part:p,pos:best.pos,normal:best.normal,color:-1,removed:false}; p.screws.push(s); return s;
+}
+function settle(lv){
+  const ps=lv.parts, ss=lv.screws, R=lv.R;
+  const rm=s=>{ ss.splice(ss.indexOf(s),1); s.part.screws.splice(s.part.screws.indexOf(s),1); };
+  const refill=()=>{ const empty=ps.filter(p=>!p.screws.length); if(!empty.length) return; const w=waitGraph(ps,ss);
+    for(const p of empty){ const s=placeScrew(p,ps,R,w); if(s){ ss.push(s); for(const q of blockersOf(s.pos,s.normal,ps.map(x=>x.mesh).filter(m=>m!==p.mesh),false)) w.get(p).add(q); } } };
+  // 1. a screw poking into a part it rests on can never come out
+  const everything=ps.map(p=>p.mesh);
+  for(const s of ss.slice()){ const anc=ancestorsOf(s.part); const by=blockersOf(s.pos,s.normal,everything.filter(m=>m!==s.part.mesh),false); if([...by].some(q=>anc.has(q))) rm(s); }
+  refill();
+  // 2. break circles: A waits for B while B waits for A
+  for(let it=0;it<12;it++){
+    const stuck=simulateSolve(ps,ss); if(!stuck.length) return;
+    const att=ps.filter(p=>p._a), attMeshes=att.map(p=>p.mesh), waits=new Map(att.map(p=>[p,new Set(p.children.filter(c=>c._a))]));
+    const edges=[];
+    for(const s of stuck){ for(const q of blockersOf(s.pos,s.normal,attMeshes.filter(m=>m!==s.part.mesh),false)){ waits.get(s.part).add(q); edges.push([s,q]); } }
+    const reaches=(from,to)=>{ const seen=new Set([from]), st=[from]; while(st.length){ const x=st.pop(); if(x===to) return true; for(const y of waits.get(x)||[]) if(!seen.has(y)){ seen.add(y); st.push(y); } } return false; };
+    const cut=new Set(); for(const [s,q] of edges) if(reaches(q,s.part)) cut.add(s);
+    if(!cut.size) for(const s of stuck) cut.add(s);
+    for(const s of cut) rm(s);
+    refill();
+  }
+  // 3. last resort: leave out what still cannot come free
+  for(const s of simulateSolve(ps,ss)) rm(s);
+  let changed=true;
+  while(changed){ changed=false;
+    for(const p of ps.slice()) if(!p.screws.length&&!p.children.some(c=>!c._drop)&&!p._drop){ p._drop=true; changed=true; } }
+}
+const settledCache={};
+// build the level's meshes and screws, checked and coloured
+function prepareLevel(L){
+  const lv=generate(L);
+  lv.parts.forEach(buildPart); root.updateMatrixWorld(true);
+  const c=settledCache[L];
+  if(c){
+    for(const p of lv.parts) p.screws=[];
+    lv.screws=c.screws.map(o=>{ const s={part:lv.parts[o.pi],pos:o.pos.clone(),normal:o.normal.clone(),color:o.color,removed:false}; s.part.screws.push(s); return s; });
+    c.dropped.forEach(i=>lv.parts[i]._drop=true);
+  }else{
+    settle(lv); colourScrews(lv);
+    settledCache[L]={screws:lv.screws.map(s=>({pi:lv.parts.indexOf(s.part),pos:s.pos.clone(),normal:s.normal.clone(),color:s.color})),
+                     dropped:lv.parts.map((p,i)=>p._drop?i:-1).filter(i=>i>=0)};
+  }
+  for(const p of lv.parts) if(p._drop){ root.remove(p.mesh); if(p.parent) p.parent.children.splice(p.parent.children.indexOf(p),1); }
+  lv.parts=lv.parts.filter(p=>!p._drop);
+  return lv;
 }
 function refreshDim(){
   invalidateBlockers();
@@ -1072,8 +1393,8 @@ function easeOutBack(k){const c=1.70158;return 1+(c+1)*Math.pow(k-1,3)+c*Math.po
 function celebrate(){
   const g=gen, name=THEME_NAMES[params.theme];
   falling.length=0; anims.length=0; clearRoot();
-  const lv=generate(level), cps=lv.parts, css=lv.screws;
-  cps.forEach(buildPart); css.forEach(buildScrew);
+  const lv=prepareLevel(level), cps=lv.parts, css=lv.screws;
+  css.forEach(buildScrew);
   root.updateMatrixWorld(true);
   fitCamera(false);
   controls.autoRotate=!reduce; controls.autoRotateSpeed=5;
@@ -1187,9 +1508,9 @@ function startLevel(L){
   boosts={...START_BOOSTS}; mode=null;
   $('fly').innerHTML=''; hideOverlay();
   clearRoot();
-  const lv=generate(L);
+  const lv=prepareLevel(L);
   parts=lv.parts; screws=lv.screws; params=lv.P; total=screws.length;
-  parts.forEach(buildPart); screws.forEach(buildScrew);
+  screws.forEach(buildScrew);
   root.updateMatrixWorld(true); refreshDim();
   const box=new THREE.Box3().setFromObject(root), sph=box.getBoundingSphere(new THREE.Sphere());
   fitRadius=sph.radius;
